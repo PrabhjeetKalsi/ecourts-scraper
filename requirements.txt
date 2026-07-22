@@ -1,0 +1,4 @@
+# eCourts District Court scraper dependencies
+playwright>=1.61      # headless browser automation
+ddddocr>=1.6          # OCR captcha solver (bundles onnxruntime, opencv, pillow, numpy)
+pyyaml>=6.0           # YAML config file support

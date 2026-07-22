@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Project output & scratch
+output/
+*.log
+# note: samples/ captcha fixtures are kept in-repo for the captcha smoke test
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,22 @@
+# Example configuration for the eCourts district-court party-name scraper.
+# Run with:  python -m ecourts_scraper.cli --config config/example.yaml
+# Any CLI flag overrides the matching value here.
+
+# --- required ---
+state: Delhi                 # state name (substring, case-insensitive) or code
+district: Central            # district name or code
+court_complex: Rouse Avenue  # court-complex name (substring ok) or code
+party_name: Kumar            # party name, minimum 3 characters
+
+# Registration year(s). Party-name search is per-year, so you can pass:
+#   a single year:  2023
+#   a range:        2020-2023   (inclusive)
+#   a list:         [2021, 2022, 2023]
+years: 2023
+
+# --- optional ---
+status: both                 # pending | disposed | both   (default: both)
+# establishment: ""          # optional establishment name/code (blank = all)
+out: output/results.json     # output JSON path
+headless: true               # set false to watch the browser
+max_captcha_attempts: 10     # captcha retry budget per search
