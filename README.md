@@ -1,5 +1,7 @@
 # eCourts District Court Scraper
 
+Sample video: https://drive.google.com/file/d/12sbrCpAhFkocfDQnwTdDt9Ze4le6uVuz/view?usp=sharing
+
 A configurable Python tool that searches **Indian District Court** case status by
 **party name** on the [eCourts services portal](https://services.ecourts.gov.in/ecourtindia_v6/),
 auto-solving the site's CAPTCHA and saving results as JSON.
