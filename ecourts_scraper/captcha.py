@@ -43,7 +43,7 @@ class DdddocrSolver:
     """
 
     def __init__(self) -> None:
-        import ddddocr  # imported lazily so tests can stub the solver
+        import ddddocr
 
         # show_ad=False suppresses the library's promo banner on init.
         self._ocr = ddddocr.DdddOcr(show_ad=False)
