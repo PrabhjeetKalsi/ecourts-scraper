@@ -10,6 +10,9 @@ output/
 *.log
 # note: samples/ captcha fixtures are kept in-repo for the captcha smoke test
 
+# Claude Code
+.claude/
+
 # OS / editor
 .DS_Store
 Thumbs.db
