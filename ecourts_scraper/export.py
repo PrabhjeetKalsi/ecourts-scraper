@@ -25,6 +25,6 @@ def write_json(results: list[SearchResult], path: str | Path) -> Path:
     }
     with path.open("w", encoding="utf-8") as fh:
         json.dump(payload, fh, indent=2, ensure_ascii=False)
-    log.info("wrote %d case(s) across %d search(es) to %s",
-             payload["total_cases"], len(results), path)
+    log.debug("wrote %d case(s) across %d search(es) to %s",
+              payload["total_cases"], len(results), path)
     return path

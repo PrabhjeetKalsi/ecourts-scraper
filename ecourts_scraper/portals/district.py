@@ -10,6 +10,8 @@ Flow (verified against the live portal):
 
 from __future__ import annotations
 
+from typing import Callable
+
 from playwright.sync_api import Page
 
 from .. import selectors as S
@@ -51,38 +53,56 @@ class DistrictCourtPortal(BasePortal):
         wait_options(self.page, S.COURT_COMPLEX)
         return list_options(self.page, S.COURT_COMPLEX)
 
-    def search_party(self, query: SearchQuery) -> SearchResult:
+    def search_party(
+        self,
+        query: SearchQuery,
+        on_progress: Callable[[SearchResult], None] | None = None,
+    ) -> SearchResult:
         """Search a party name. If the court complex has multiple establishments
         and the user didn't pin one, every establishment is searched and the
-        results are aggregated (some complexes require an establishment)."""
+        results are aggregated (some complexes require an establishment).
+
+        `on_progress`, if given, is called with a partial SearchResult after each
+        establishment completes, so callers can persist results incrementally.
+        """
         cc_label = self._open_and_cascade(query)
         targets = self._establishment_targets(query)
 
         all_cases: list[Case] = []
         errors: list[str] = []
         for i, (est_val, est_label) in enumerate(targets):
-            if i > 0:
-                # results replaced the form; start a fresh page for the next establishment
-                cc_label = self._open_and_cascade(query)
-            if est_val:
-                try:
+            # A failure in one establishment must never discard the others: catch
+            # everything here so the aggregate is always preserved and returned.
+            try:
+                if i > 0:
+                    # results replaced the form; fresh page for the next establishment
+                    cc_label = self._open_and_cascade(query)
+                if est_val:
                     wait_options(self.page, S.ESTABLISHMENT)
                     select_option(self.page, S.ESTABLISHMENT, est_val)
                     wait_loading(self.page)
-                except Exception as e:
-                    errors.append(f"{est_label}: could not select establishment ({e})")
-                    continue
-            label_note = f" [{est_label}]" if est_label else ""
-            log.info("searching %r (year %s, %s) in %s%s",
-                     query.party_name, query.year, query.status, cc_label, label_note)
-            cases, err = self._do_party_search(query, est_label)
-            if err:
-                errors.append(f"{est_label or 'complex'}: {err}")
-            all_cases.extend(cases)
+                label_note = f" [{est_label}]" if est_label else ""
+                log.info("searching %r (year %s, %s) in %s%s",
+                         query.party_name, query.year, query.status, cc_label, label_note)
+                cases, err = self._do_party_search(query, est_label)
+                if err:
+                    errors.append(f"{est_label or 'complex'}: {err}")
+                all_cases.extend(cases)
+            except Exception as e:
+                log.error("%s failed: %s", est_label or "complex", e)
+                errors.append(f"{est_label or 'complex'}: {e}")
+            if on_progress:
+                on_progress(self._snapshot(query, cc_label, all_cases, errors))
 
+        return self._snapshot(query, cc_label, all_cases, errors)
+
+    @staticmethod
+    def _snapshot(query: SearchQuery, cc_label: str,
+                  cases: list[Case], errors: list[str]) -> SearchResult:
+        """Build a SearchResult from the current progress (copy of cases so far)."""
         return SearchResult(
             query=query, court_complex_label=cc_label,
-            cases=all_cases, error="; ".join(errors) or None,
+            cases=list(cases), error="; ".join(errors) or None,
         )
 
     def _open_and_cascade(self, query: SearchQuery) -> str:

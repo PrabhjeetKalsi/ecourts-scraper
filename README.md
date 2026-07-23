@@ -111,6 +111,11 @@ JSON, written to `--out` (default `output/results.json`):
 `cnr` is the canonical 16-character Case Number Record id, extracted from each result's
 "View" link.
 
+The output file is written **incrementally** — it's flushed to disk after every
+establishment and every year, so a long run's results are preserved even if it's
+interrupted (Ctrl-C) or an individual establishment fails. A failure in one
+establishment is recorded in the `error` field and never discards the others.
+
 ## Useful flags
 
 | Flag | Meaning |

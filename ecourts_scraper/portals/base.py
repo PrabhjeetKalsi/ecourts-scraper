@@ -13,6 +13,7 @@ from typing import Callable
 from playwright.sync_api import Page
 
 from .. import selectors as S
+from ..browser import dismiss_validation_modal
 from ..captcha import CaptchaSolver, looks_valid
 from ..utils import RateLimiter, get_logger
 
@@ -83,7 +84,7 @@ class BasePortal:
 
             self.rate.wait()
             self.page.fill(captcha_input, guess)
-            self.page.click(submit_selector)
+            self._click_submit(submit_selector)
             self.page.wait_for_timeout(settle_ms)
 
             body = self.page.inner_text("body").lower()
@@ -98,3 +99,17 @@ class BasePortal:
         raise CaptchaExhausted(
             f"captcha not solved within {self.max_captcha_attempts} attempts"
         )
+
+    def _click_submit(self, selector: str) -> None:
+        """Click the submit button, tolerating a stale modal backdrop that would
+        otherwise intercept the pointer (and hang the normal click for 30s)."""
+        dismiss_validation_modal(self.page)  # clear any leftover blocking modal
+        try:
+            self.page.click(selector, timeout=6000)
+        except Exception:
+            # a backdrop is intercepting pointer events; dismiss and dispatch the
+            # click directly on the element (bypasses pointer-event interception)
+            dismiss_validation_modal(self.page)
+            el = self.page.query_selector(selector)
+            if el is not None:
+                el.evaluate("e => e.click()")

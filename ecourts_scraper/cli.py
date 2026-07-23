@@ -98,23 +98,40 @@ def _run_listing(args, solver) -> int:
 
 def _run_search(cfg: RunConfig, solver) -> int:
     cfg.validate()
-    results: list[SearchResult] = []
-    with BrowserSession(headless=cfg.headless) as page:
-        portal = DistrictCourtPortal(
-            page, solver, max_captcha_attempts=cfg.max_captcha_attempts
-        )
-        for year in cfg.years:
-            query = SearchQuery(
-                state=cfg.state, district=cfg.district,
-                court_complex=cfg.court_complex, party_name=cfg.party_name,
-                year=year, status=cfg.status, establishment=cfg.establishment,
+    results: list[SearchResult] = []  # completed years
+
+    def flush(in_progress: SearchResult | None = None) -> None:
+        """Persist all completed results plus any in-progress one to disk.
+
+        Called after every establishment and year, and on interruption, so the
+        output file always reflects the latest scraped data.
+        """
+        write_json(results + ([in_progress] if in_progress else []), cfg.out)
+
+    try:
+        with BrowserSession(headless=cfg.headless) as page:
+            portal = DistrictCourtPortal(
+                page, solver, max_captcha_attempts=cfg.max_captcha_attempts
             )
-            log.info("=== year %s ===", year)
-            try:
-                results.append(portal.search_party(query))
-            except Exception as e:  # keep going across years
-                log.error("year %s failed: %s", year, e)
-                results.append(SearchResult(query=query, error=str(e)))
+            for year in cfg.years:
+                query = SearchQuery(
+                    state=cfg.state, district=cfg.district,
+                    court_complex=cfg.court_complex, party_name=cfg.party_name,
+                    year=year, status=cfg.status, establishment=cfg.establishment,
+                )
+                log.info("=== year %s ===", year)
+                try:
+                    result = portal.search_party(query, on_progress=flush)
+                    results.append(result)
+                except Exception as e:  # keep going across years
+                    log.error("year %s failed: %s", year, e)
+                    results.append(SearchResult(query=query, error=str(e)))
+                flush()  # persist after each completed year
+    except KeyboardInterrupt:
+        flush()
+        print(f"\nInterrupted; saved {sum(len(r.cases) for r in results)} "
+              f"case(s) so far -> {cfg.out}")
+        return 130
 
     out = write_json(results, cfg.out)
     total = sum(len(r.cases) for r in results)
